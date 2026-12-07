@@ -118,4 +118,58 @@ Saídas: `results/imagery/nsd_imagery/<modelo>/` (reconstruções, embeddings) e
 
 ## 9. Registro da execução
 
-_(preencher: máquina, GPU, datas, caminhos dos dados, desvios do plano)_
+- **Máquina:** RTX A4500 (20 GB), 30 GB de RAM, 07/12/2026. Setup pelo `setup/bootstrap.sh` (caminho A).
+- **Desvio de ambiente:** nesta máquina o `XDG_CACHE_HOME` aponta para `/opt` (55 GB, cheio); o download falhou com
+  "No space left on device". Solução: `HF_HOME`, `TORCH_HOME` e `XDG_CACHE_HOME` no `/home` (`~/mindeye_env.sh`).
+- **Escopo executado:** só o MindEye2 ridge-only com low-level (`subj01_ridgeonly_5sess_4096blurry`), 5 sessões, 60 épocas
+  (280 min). O MindEye1 e a variante `prior` **não** foram treinados (pedido do Pedro: "ME2 ridge-only completo").
+- **Linha de base de percepção** (1.000 imagens): retrieval fwd 99,42% e bwd 98,24%, contra 99,53% e 98,26% da `main`
+  (dentro dos ±2 pp).
+- **Dados do NSD-Imagery:** `s3://natural-scenes-dataset/nsddata_betas/ppdata/subj01/func1pt8mm/nsdimagerybetas_fithrf_GLMdenoise_RR/betas_nsdimagery.hdf5`
+  (720 ensaios, int16, 83x104x81; dividir por 300), máscara `nsddata/ppdata/subj01/func1pt8mm/roi/nsdgeneral.nii.gz`
+  e `nsddata/experiments/nsdimagery/` (desenhos de run, `*_pair_list.mat`, `rawtargetimages/`). Baixados em `~/nsd_imagery`.
+- **Estrutura da sessão** (do `designmatrixGLMsingle.mat`): 12 runs na ordem visA attA imgA visB attB imgB visC attC imgC
+  imgA imgB imgC. Os 720 betas estão em ordem cronológica. As 6 colunas de cada conjunto seguem a **ordem alfabética das
+  letras de cue**, confirmado pela sanidade abaixo.
+- **Renormalização:** z-score por voxel dentro da sessão (como o `dataset_creation.ipynb` do MindEye2), máscara `==1`
+  achatada em ordem C sobre (81, 104, 83) = 15.724 voxels.
+- **Conjunto C (conceituais):** fica fora, não tem imagem-alvo (só a palavra). Teste final: 24 amostras (A e B x visão
+  e imagética), cada uma a média das repetições (8 na visão, 16 na imagética), entrada 3x no pipeline.
+- **Sanidade** (`etapas/imagery_sanidade.py`, modelo publicado de 40 sessões, retrieval top-1 entre 6, acaso 17%):
+  ordem alfabética: A visão 100%, A imagética 100%, B visão 100%, B imagética 33%. Ordem do arquivo de pares: 0 a 17%
+  (acaso). Usada a alfabética.
+- **Ganchos:** `IMAGERY_SET` (e `IMAGERY_SUBSET="A:vis"`) em `recon_inference.py`, `enhanced_recon_inference.py` e
+  `final_evaluations.py`; sem a variável o comportamento é o de antes. Orquestração: `scripts/run_imagery.sh`.
+- **Incidente:** uma checagem em CPU estourou a RAM e o OOM killer derrubou o tmux e o treino; ele retomou do `last.pth`.
+
+## 10. Resultados
+
+Modelo `subj01_ridgeonly_5sess_4096blurry`, reconstruções refinadas (`all_enhancedrecons`), 6 amostras por coluna.
+Tabela completa (também as reconstruções base): [results/tables/imagery_nsd_resumo.csv](../results/tables/imagery_nsd_resumo.csv);
+galeria: [results/imagery/nsd_imagery_5sess_galeria.png](../results/imagery/nsd_imagery_5sess_galeria.png).
+
+| Métrica | Percepção NSD (1.000) | A simples, visão | A simples, imagética | B complexos, visão | B complexos, imagética |
+|---|---|---|---|---|---|
+| PixCorr | 0,309 | 0,269 | -0,126 | 0,167 | 0,221 |
+| SSIM | 0,432 | 0,735 | 0,779 | 0,422 | 0,481 |
+| AlexNet(2) | 0,939 | 0,933 | 0,700 | 0,800 | 0,600 |
+| AlexNet(5) | 0,976 | 0,933 | 0,600 | 0,933 | 0,767 |
+| InceptionV3 | 0,916 | 0,567 | 0,867 | 0,833 | 0,633 |
+| CLIP | 0,892 | 0,367 | 0,567 | 0,733 | 0,600 |
+| EffNet-B (dist., menor é melhor) | 0,698 | 0,955 | 0,963 | 0,829 | 0,986 |
+| SwAV (dist., menor é melhor) | 0,396 | 0,504 | 0,497 | 0,459 | 0,581 |
+| Retrieval fwd (top-1) | 0,995 (entre 300) | 1,000 (entre 6) | 0,833 | 1,000 | 0,500 |
+| Retrieval bwd (top-1) | 0,983 (entre 300) | 1,000 | 0,667 | 1,000 | 0,167 |
+
+Com 6 amostras por coluna, as métricas de imagem têm pouca precisão e os retrievals não são comparáveis aos de 300
+(acaso de 17%, não de 0,3%). Leitura:
+
+- O embedding de alto nível sobrevive à troca de percepção por visão do NSD-Imagery: nos conjuntos A e B, na visão, o
+  retrieval é de 100% entre 6, e as reconstruções do B (cenas complexas) acertam o conteúdo (pássaro, rio, comida, praia, pessoas, surfista/esquiador).
+- Na imagética o sinal cai, mais no conjunto B (retrieval fwd 50%, bwd 17%, no acaso) do que no A (83% e 67%). A
+  cena complexa imaginada praticamente não é recuperada com 5 sessões de treino.
+- As formas simples (A) viram cenas naturais em qualquer condição: o modelo só produz imagens do tipo COCO. Por isso o
+  retrieval é alto, e o CLIP e o Inception das reconstruções, baixos ou instáveis; o SSIM alto vem do fundo cinza uniforme e não de acerto de forma.
+- A correlação cerebral (GNet) na imagética (0,42 no `nsd_general`) é igual ou maior que a da percepção (0,36), mas
+  isso mede quanto a reconstrução reproduz o padrão médio de ativação, não a fidelidade ao estímulo.
+- É uma execução (1 modelo, 1 semente, 6 estímulos por coluna): sem intervalo de confiança, só para comparação qualitativa.
