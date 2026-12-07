@@ -90,7 +90,11 @@ os.makedirs(f"{paths.EVALS}/{model_name}",exist_ok=True)
 
 # Some of these files are downloadable from huggingface: https://huggingface.co/datasets/pscotti/mindeyev2/tree/main/evals
 # The others are obtained from running recon_inference.ipynb first with your desired model
-all_images = torch.load(f"{data_path}/evals/all_images.pt")
+if os.environ.get("IMAGERY_SET"):   # teste do NSD-Imagery no lugar do de 1.000 imagens (nsd_imagery.salva_teste)
+    from mindeye_ridge import nsd_imagery
+    all_images = nsd_imagery.carrega_teste(os.environ["IMAGERY_SET"])[1].float()
+else:
+    all_images = torch.load(f"{data_path}/evals/all_images.pt")
 all_recons = torch.load(f"{paths.EVALS}/{model_name}/{model_name}_all_recons.pt") # these are the unrefined MindEye2 recons!
 all_clipvoxels = torch.load(f"{paths.EVALS}/{model_name}/{model_name}_all_clipvoxels.pt")
 _blurry_path = f"{paths.EVALS}/{model_name}/{model_name}_all_blurryrecons.pt"

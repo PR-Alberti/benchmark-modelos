@@ -117,65 +117,75 @@ utils.seed_everything(seed)
 os.makedirs(paths.EVALS, exist_ok=True)
 os.makedirs(f"{paths.EVALS}/{model_name}",exist_ok=True)
 
-voxels = {}
-# Load hdf5 data for betas
-f = h5py.File(f'{data_path}/betas_all_subj0{subj}_fp32_renorm.hdf5', 'r')
-betas = f['betas'][:]
-betas = torch.Tensor(betas).to("cpu")
-num_voxels = betas[0].shape[-1]
-voxels[f'subj0{subj}'] = betas
-print(f"num_voxels for subj0{subj}: {num_voxels}")
+IMAGERY_SET = os.environ.get("IMAGERY_SET")   # .pt de nsd_imagery.salva_teste: troca o teste do NSD pelo do imagery
+if IMAGERY_SET:
+    from mindeye_ridge import nsd_imagery
+    _v, _, _ = nsd_imagery.carrega_teste(IMAGERY_SET)
+    # cada amostra (media das repeticoes) entra 3x: a media das 3 saidas iguais e a saida unica
+    test_voxels = _v.repeat_interleave(3, dim=0).float()
+    test_images_idx = np.repeat(np.arange(len(_v)), 3)
+    num_voxels = test_voxels.shape[-1]
+    print("IMAGERY_SET:", IMAGERY_SET, tuple(_v.shape))
+else:
+    voxels = {}
+    # Load hdf5 data for betas
+    f = h5py.File(f'{data_path}/betas_all_subj0{subj}_fp32_renorm.hdf5', 'r')
+    betas = f['betas'][:]
+    betas = torch.Tensor(betas).to("cpu")
+    num_voxels = betas[0].shape[-1]
+    voxels[f'subj0{subj}'] = betas
+    print(f"num_voxels for subj0{subj}: {num_voxels}")
 
-if not new_test: # using old test set from before full dataset released (used in original MindEye paper)
-    if subj==3:
-        num_test=2113
-    elif subj==4:
-        num_test=1985
-    elif subj==6:
-        num_test=2113
-    elif subj==8:
-        num_test=1985
-    else:
-        num_test=2770
-    test_url = f"{data_path}/wds/subj0{subj}/test/" + "0.tar"
-else: # using larger test set from after full dataset released
-    if subj==3:
-        num_test=2371
-    elif subj==4:
-        num_test=2188
-    elif subj==6:
-        num_test=2371
-    elif subj==8:
-        num_test=2188
-    else:
-        num_test=3000
-    test_url = f"{data_path}/wds/subj0{subj}/new_test/" + "0.tar"
+    if not new_test: # using old test set from before full dataset released (used in original MindEye paper)
+        if subj==3:
+            num_test=2113
+        elif subj==4:
+            num_test=1985
+        elif subj==6:
+            num_test=2113
+        elif subj==8:
+            num_test=1985
+        else:
+            num_test=2770
+        test_url = f"{data_path}/wds/subj0{subj}/test/" + "0.tar"
+    else: # using larger test set from after full dataset released
+        if subj==3:
+            num_test=2371
+        elif subj==4:
+            num_test=2188
+        elif subj==6:
+            num_test=2371
+        elif subj==8:
+            num_test=2188
+        else:
+            num_test=3000
+        test_url = f"{data_path}/wds/subj0{subj}/new_test/" + "0.tar"
     
-print(test_url)
-def my_split_by_node(urls): return urls
-test_data = wds.WebDataset(test_url,resampled=False,nodesplitter=my_split_by_node)\
-                    .decode("torch")\
-                    .rename(behav="behav.npy", past_behav="past_behav.npy", future_behav="future_behav.npy", olds_behav="olds_behav.npy")\
-                    .to_tuple(*["behav", "past_behav", "future_behav", "olds_behav"])
-test_dl = torch.utils.data.DataLoader(test_data, batch_size=num_test, shuffle=False, drop_last=True, pin_memory=True)
-print(f"Loaded test dl for subj{subj}!\n")
+    print(test_url)
+    def my_split_by_node(urls): return urls
+    test_data = wds.WebDataset(test_url,resampled=False,nodesplitter=my_split_by_node)\
+                        .decode("torch")\
+                        .rename(behav="behav.npy", past_behav="past_behav.npy", future_behav="future_behav.npy", olds_behav="olds_behav.npy")\
+                        .to_tuple(*["behav", "past_behav", "future_behav", "olds_behav"])
+    test_dl = torch.utils.data.DataLoader(test_data, batch_size=num_test, shuffle=False, drop_last=True, pin_memory=True)
+    print(f"Loaded test dl for subj{subj}!\n")
 
-# Prep images but don't load them all to memory
-f = h5py.File(f'{data_path}/coco_images_224_float16.hdf5', 'r')
-images = f['images']
+    # Prep images but don't load them all to memory
+    f = h5py.File(f'{data_path}/coco_images_224_float16.hdf5', 'r')
+    images = f['images']
 
-# Prep test voxels and indices of test images
-test_images_idx = []
-test_voxels_idx = []
-for test_i, (behav, past_behav, future_behav, old_behav) in enumerate(test_dl):
-    test_voxels = voxels[f'subj0{subj}'][behav[:,0,5].cpu().long()]
-    test_voxels_idx = np.append(test_images_idx, behav[:,0,5].cpu().numpy())
-    test_images_idx = np.append(test_images_idx, behav[:,0,0].cpu().numpy())
-test_images_idx = test_images_idx.astype(int)
-test_voxels_idx = test_voxels_idx.astype(int)
+    # Prep test voxels and indices of test images
+    test_images_idx = []
+    test_voxels_idx = []
+    for test_i, (behav, past_behav, future_behav, old_behav) in enumerate(test_dl):
+        test_voxels = voxels[f'subj0{subj}'][behav[:,0,5].cpu().long()]
+        test_voxels_idx = np.append(test_images_idx, behav[:,0,5].cpu().numpy())
+        test_images_idx = np.append(test_images_idx, behav[:,0,0].cpu().numpy())
+    test_images_idx = test_images_idx.astype(int)
+    test_voxels_idx = test_voxels_idx.astype(int)
 
-assert (test_i+1) * num_test == len(test_voxels) == len(test_images_idx)
-print(test_i, len(test_voxels), len(test_images_idx), len(np.unique(test_images_idx)))
+    assert (test_i+1) * num_test == len(test_voxels) == len(test_images_idx)
+    print(test_i, len(test_voxels), len(test_images_idx), len(np.unique(test_images_idx)))
 
 clip_img_embedder = FrozenOpenCLIPImageEmbedder(
     arch="ViT-bigG-14",
