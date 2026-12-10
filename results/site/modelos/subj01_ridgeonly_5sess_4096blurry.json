@@ -801,6 +801,8 @@
  "status_txt": "métricas completas",
  "tempo_s": 16842.109657764435,
  "tempos_medidos": {
+  "reconstrucao": 359,
+  "refino": 212,
   "retrieval": 234
  },
  "valores": {
