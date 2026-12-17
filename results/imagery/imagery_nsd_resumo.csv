@@ -1,4 +1,4 @@
-metrica,reconstrucao,percepcao NSD (1000),A simples visao,A simples imagetica,B complexos visao,B complexos imagetica
+metrica,reconstrucao,percepcao NSD (1000; modelo da main),A simples visao,A simples imagetica,B complexos visao,B complexos imagetica
 PixCorr,all_enhancedrecons,0.309,0.269,-0.126,0.167,0.221
 SSIM,all_enhancedrecons,0.432,0.735,0.779,0.422,0.481
 AlexNet(2),all_enhancedrecons,0.939,0.933,0.7,0.8,0.6

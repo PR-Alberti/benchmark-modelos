@@ -98,14 +98,15 @@ Para cada modelo (MindEye1 com/sem low-level, MindEye2 com/sem) e cada (conjunto
 4. **identificação 2-a-2** dentro de cada conjunto (o protocolo do artigo, já que são só 6 estímulos por
    conjunto: o retrieval entre 300 do benchmark não se aplica); retrieval top-1 entre os 18 como extra.
 
-Saídas: `results/imagery/nsd_imagery/<modelo>/` (reconstruções, embeddings) e
-`results/tables/imagery_nsd_<modelo>.csv`, uma linha por (conjunto, condição), mais uma tabela resumo
-`results/tables/imagery_nsd_resumo.csv`.
+Saídas, todas em `results/imagery/`, fora do site e das tabelas do benchmark:
+`<modelo>/<conjunto>_<condição>/all_recons.csv` e `all_enhancedrecons.csv` (uma pasta por configuração: `A_vis`,
+`A_img`, `B_vis`, `B_img`), `<modelo>/treino.json` (retrieval no teste de 1.000 imagens e curva do treino feito
+nesta branch) e a tabela resumo `imagery_nsd_resumo.csv`.
 
 ## 7. Entregáveis
 
 1. Os 4 modelos de 5 sessões treinados e avaliados no teste do NSD (no site).
-2. `results/tables/imagery_nsd_resumo.csv`.
+2. `results/imagery/imagery_nsd_resumo.csv`.
 3. Uma seção "Resultados" no fim deste arquivo com a tabela principal e 3–5 frases do que se vê.
 4. Commits nesta branch, um por etapa concluída. **Não** abra PR para a `main` sem o Pedro pedir.
 
@@ -145,8 +146,12 @@ Saídas: `results/imagery/nsd_imagery/<modelo>/` (reconstruções, embeddings) e
 ## 10. Resultados
 
 Modelo `subj01_ridgeonly_5sess_4096blurry`, reconstruções refinadas (`all_enhancedrecons`), 6 amostras por coluna.
-Tabela completa (também as reconstruções base): [results/tables/imagery_nsd_resumo.csv](../results/tables/imagery_nsd_resumo.csv);
+Tabela completa (também as reconstruções base): [results/imagery/imagery_nsd_resumo.csv](../results/imagery/imagery_nsd_resumo.csv);
 galeria: [results/imagery/nsd_imagery_5sess_galeria.png](../results/imagery/nsd_imagery_5sess_galeria.png).
+
+O site (`results/site/`) é o da `main`: os modelos de 5 sessões dele são os treinos antigos. Os treinos desta branch
+só têm reconstrução e métricas no NSD-Imagery; do teste de 1.000 imagens eles têm só o retrieval (`treino.json`).
+Por isso a coluna "Percepção NSD" abaixo (e no resumo) é a do modelo da `main`, não do checkpoint avaliado no imagery.
 
 | Métrica | Percepção NSD (1.000) | A simples, visão | A simples, imagética | B complexos, visão | B complexos, imagética |
 |---|---|---|---|---|---|
