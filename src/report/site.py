@@ -12,7 +12,7 @@ import json
 import pathlib
 import re
 
-from . import tempos, texts
+from . import imagery_site, tempos, texts
 from .catalogo import PUBLICADA
 from .config import REPO_URL
 from .fmt import commit, duracao
@@ -525,6 +525,7 @@ def monta(modelos, planejados, galeria, semantica):
                        separators=(",", ":")).replace("</", "<\\/")
     estilo = (AQUI / "assets" / "site.css").read_text(encoding="utf-8")
     script = (AQUI / "assets" / "simulador.js").read_text(encoding="utf-8") + "\n" + (AQUI / "assets" / "site.js").read_text(encoding="utf-8")
+    imagery = imagery_site.monta(METRICAS)
     cabeca = f"<title>benchmark-modelos</title>\n{FONTES}\n<style>{estilo}</style>"
     corpo = f"""<script>document.documentElement.classList.add('js');</script>
 <header class="barra">
@@ -534,6 +535,7 @@ def monta(modelos, planejados, galeria, semantica):
       <a href="#inicio" data-pag="inicio" aria-current="page">Início</a>
       <a href="#uso" data-pag="uso">Como usar</a>
       <a href="#resultados" data-pag="resultados">Resultados</a>
+      {'<a href="#imagery" data-pag="imagery">Imagery</a>' if imagery else ''}
       <a href="apresentacao.html">Apresentação</a>
     </nav>
     <button class="tema" type="button">Tema escuro</button>
@@ -543,6 +545,7 @@ def monta(modelos, planejados, galeria, semantica):
 <section class="pagina ativa" id="pag-inicio" data-pag="inicio" aria-label="Início">{inicio}</section>
 <section class="pagina" id="pag-uso" data-pag="uso" aria-label="Como usar">{uso}</section>
 {RESULTADOS.replace("{vistas}", vistas)}
+{imagery}
 </main>
 <footer class="rodape">Gerado em {agora} a partir do commit <span class="mono">{_e(rev)}</span> por
 <span class="mono">src/make_site.py</span>. {len(modelos)} modelos com resultado, {avaliados} avaliados por completo,
